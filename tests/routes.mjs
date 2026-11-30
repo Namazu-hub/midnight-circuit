@@ -1,3 +1,4 @@
+import {traverseBoard} from './board-route.mjs';
 import {traverseBio} from './bio-route.mjs';
 import {traversePCB} from './pcb-route.mjs';
 import {traversePrinter} from './printer-route.mjs';
@@ -5,6 +6,7 @@ import {solveSession} from './repair-inputs.mjs';
 import {createGame,updateGame,platformSolid} from '../dist/engine.mjs';
 export function traverse(index,{limit=180,trace=false}={}){
  if(index===1)return traverseBio({limit,trace});
+ if(index===2)return traverseBoard();
  if(index===3)return traversePrinter();
  if(index===5)return traversePCB();
  const g=createGame(index);let wp=0,maxY=0,oldDeaths=0,stuck=0,lastWP=0;

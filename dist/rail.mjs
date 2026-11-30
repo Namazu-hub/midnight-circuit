@@ -16,7 +16,7 @@ export function tickRail(g,input,dt){
  const target=(input.left?(g.level.brakeRestored?0:145):input.right?275:210)*(p.boost>0?1.25:1);
  c.speed=approach(c.speed,target,220*dt);c.buffer=input.jump?.15:Math.max(0,c.buffer-dt);
  if(c.buffer>0&&c.onRail){c.vy=-600;c.onRail=false;c.buffer=0;g.events.push({type:'jump',x:c.x,y:c.y});}
- const oldY=c.y,oldRail=railAt(g.level,c.x,c.lane);c.x=clamp(c.x+c.speed*dt,70,g.level.width-80);
+ const oldY=c.y,oldRail=railAt(g.level,c.x,c.lane);c.x=clamp(c.x+c.speed*dt,70,g.level.boardYard?.railEnd??g.level.width-80);
  const r=railAt(g.level,c.x,c.lane);
  if(c.onRail&&r){if(c.switching>0){c.switching=Math.max(0,c.switching-dt);c.y=approach(c.y,r.y-42,420*dt);}else c.y=r.y-42;c.angle+= (Math.atan(r.slope)-c.angle)*Math.min(1,dt*14);}
  else{

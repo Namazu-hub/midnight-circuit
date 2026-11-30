@@ -1,3 +1,4 @@
+import {boardMachinery} from './board-yard.mjs?v=4.18.0';
 import {courseDrift} from './boost-course.mjs?v=4.17.0';
 import {tickWireRun} from './bio-wire.mjs?v=4.15.1';
 import {tickSkeleton} from './wire-skeleton.mjs?v=4.15.1';
@@ -22,10 +23,10 @@ import {setupRepairStations} from './repair-stations.mjs?v=4.13.0';
 import {beginRepair,nearbyRepair} from './repairs.mjs?v=4.13.0';
 import {setupResearch,tickResearch} from './research.mjs?v=4.13.0';
 import {tickLab} from './laboratory.mjs?v=4.13.0';
-import {LEVELS} from './levels.mjs?v=4.17.0';
+import {LEVELS} from './levels.mjs?v=4.18.0';
 import {clamp,overlap,approach} from './world.mjs?v=4.11.0';
-import {tickEnemies} from './enemies.mjs?v=4.16.0';
-import {tickRail,resetRail,railAt} from './rail.mjs?v=4.11.0';
+import {tickEnemies} from './enemies.mjs?v=4.18.0';
+import {tickRail,resetRail,railAt} from './rail.mjs?v=4.18.0';
 export {LEVELS,clamp,overlap,railAt};
 export const VIEW={w:1200,h:600};
 export const RULES={maxHP:6,boostDuration:9,boostSpeed:1.55,speed:290,gravity:1640,jump:625,airJump:555,pulse:2.8,cooldown:5.2};
@@ -51,7 +52,7 @@ export function respawn(g,cause='retry'){
  Object.assign(g.player,{...g.respawn,vx:0,vy:0,hp,displayHP,hurtTimer,boost:0,invul:2,jumps:0,coyote:0,buffer:0,onGround:false,standing:null});
  for(const a of g.level.platforms)Object.assign(a,{x:a.baseX,y:a.baseY,clock:0,crumble:0,missing:0,dx:0,dy:0});
  for(const e of g.level.enemies)Object.assign(e,{x:e.baseX,y:e.baseY,state:'patrol',stateTime:0,clock:0,aim:null});
- if(g.level.cart)resetRail(g,g.cartCheckpoint);
+ if(g.level.cart){if(!g.level.boardYard||g.respawn.x<g.level.rooms[0].right)resetRail(g,g.cartCheckpoint);else g.cart=null;}
  g.projectiles=[];g.pulse=0;g.cooldown=0;g.spawnGrace=2;g.deaths++;g.shake=.18;g.warp=0;
  resetRooms(g);const room=currentRoom(g),left=room?.left||0,right=room?.right||g.level.width;g.camera=clamp(g.player.x-VIEW.w*.32,left,Math.max(left,right-VIEW.w));g.cameraY=clamp(g.player.y-310,room?.minY??g.level.minY,g.player.y>530?(room?.maxY??g.level.maxY??0):0);emit(g,'respawn');
 }
@@ -66,6 +67,7 @@ export function laserPhase(g,l){return (g.time+(l.phase||0))%3.8;}
 export function laserActive(g,l){const phase=laserPhase(g,l);return !g.level.relays.some(r=>r.mode==='timing'&&r.on)&&g.pulse<=0&&phase>=.65&&phase<2.2;}
 export function printedPhase(a){return (a.clock+(a.phase||0))%(a.period||4.8);}
 export function platformSolid(g,a){
+ if(a.bulkhead)return g.level.boardYard.loadTravel<370;
  const bench=benchMachineSolid(g,a);if(bench!==null)return bench;
  if(g.pcb){const solid=pcbSolid(g,a);if(solid!==null)return solid;}
  if(g.printer){const solid=printerSolid(g,a);if(solid!==null)return solid;}
@@ -87,7 +89,7 @@ export function pressState(g,h){
 function updateMachinery(g,dt){
  const p=g.player,frozen=g.pulse>0;
  for(const a of g.level.platforms){
-  if(a.gripSpecimen||a.benchMachine||a.pcbManaged||a.printerEnemy||a.cargo||a.cargoSecond)continue;const oldX=a.x,oldY=a.y;const powered=!a.power||g.level.relays.find(r=>r.id===a.power)?.on;if(!frozen&&powered)a.clock+=dt;
+  if(a.boardLift||a.gripSpecimen||a.benchMachine||a.pcbManaged||a.printerEnemy||a.cargo||a.cargoSecond)continue;const oldX=a.x,oldY=a.y;const powered=!a.power||g.level.relays.find(r=>r.id===a.power)?.on;if(!frozen&&powered)a.clock+=dt;
   if((a.type==='moving'||a.type==='wave')&&!frozen&&powered){const v=Math.sin(a.clock/a.period*Math.PI*2+(a.phase||0))*a.range;a.x=a.baseX+(a.axis==='x'?v:0);a.y=a.baseY+(a.axis==='y'?v:0);}
   if(a.type==='orbit'&&!frozen&&powered){a.x=a.baseX+Math.cos(a.clock/a.period*Math.PI*2)*a.range;a.y=a.baseY+Math.sin(a.clock/a.period*Math.PI*2)*a.range;}
   if(a.type==='leaf'&&!frozen){if(a.missing>0){a.missing=Math.max(0,a.missing-dt);if(a.missing===0)a.crumble=0;}else if(a.crumble>0){a.crumble+=dt;if(a.crumble>.8){a.missing=3.2;a.crumble=0;}}}
@@ -139,20 +141,23 @@ function interactions(g,activated){
   if(g.research.funds>=cost&&g.equipment.drinks<3&&collectDrink(g,c)){g.research.funds-=cost;c.got=true;if(cost)emit(g,'funds',{text:`モンエナ -¥${cost}`,x:c.x,y:c.y});}
  }
  for(const c of L.gears)if(!c.got&&Math.hypot(p.x+14-c.x,p.y+20-c.y)<34){c.got=true;g.gears++;emit(g,'gear',c);}
- for(const r of L.relays)if(!r.portal&&!r.mode&&!r.on&&g.pulse>0&&Math.hypot(p.x+14-r.x,p.y+20-r.y)<190){r.on=true;emit(g,'relay',r);}
+ for(const r of L.relays)if(!r.boardNode&&!r.portal&&!r.mode&&!r.on&&g.pulse>0&&Math.hypot(p.x+14-r.x,p.y+20-r.y)<190){r.on=true;emit(g,'relay',r);}
  if(activated){const portal=L.portals.find(r=>Math.hypot(p.x+14-r.x,p.y+20-r.y)<115);if(portal){portal.on=true;L.relays.find(r=>r.id===portal.id).on=true;p.x=portal.toX;p.y=portal.toY;p.vx=0;p.vy=0;p.onGround=false;p.standing=null;p.invul=1.5;g.respawn={x:p.x,y:p.y};g.checkpoint=true;g.warp=.6;g.camera=clamp(p.x-VIEW.w*.32,0,L.width-VIEW.w);g.cameraY=clamp(p.y-310,L.minY,0);emit(g,'portal',{x:p.x+14,y:p.y+20});}}
  for(const c of L.checkpoints)if(!c.active&&Math.abs(p.x-c.x)<60&&Math.abs(p.y+p.h-c.y)<70){c.active=true;g.checkpoint=true;g.respawn={x:c.x,y:c.y-40};p.hp=6;p.displayHP=6;p.hurtTimer=0;if(g.cart)g.cartCheckpoint=c.x;emit(g,'checkpoint',{x:c.x,y:c.y-50});}
  for(let i=0;i<L.route.length;i++){const r=L.route[i];if(Math.hypot(p.x+14-r.x,p.y+40-r.y)<150)g.progress=Math.max(g.progress,(i+1)/(L.route.length+1));}
  const goal=L.goal;if(Math.abs(p.x+14-goal.x)<75&&Math.abs(p.y+p.h-goal.y)<100){if(L.relays.every(r=>r.optional||r.on)&&!pendingHandTask(g)&&(!g.printer||g.printer.ending.complete)&&(!L.boss||L.boss.repaired)){g.finished=true;g.progress=1;emit(g,'finish');}else if(!g.goalMessage||g.time-g.goalMessage>4){g.goalMessage=g.time;emit(g,'locked');}}
 }
 function simulateGame(g,input={},dt=1/120){
- if(g.finished||g.gameOver||g.repairSession)return;const p=g.player;if(tickDoor(g,input,dt,VIEW.w))return;g.time+=dt;g.elapsed+=dt;g.shake=Math.max(0,g.shake-dt);g.spawnGrace=Math.max(0,g.spawnGrace-dt);g.warp=Math.max(0,g.warp-dt);
+ if(g.finished||g.gameOver||g.repairSession)return;const p=g.player;if(tickDoor(g,input,dt,VIEW.w)){
+  if(g.level.boardYard&&g.rooms.transition?.arrived){if(g.rooms.active!=='rail')g.cart=null;else if(!g.cart)resetRail(g);}
+  return;
+ }g.time+=dt;g.elapsed+=dt;g.shake=Math.max(0,g.shake-dt);g.spawnGrace=Math.max(0,g.spawnGrace-dt);g.warp=Math.max(0,g.warp-dt);
  p.invul=Math.max(0,p.invul-dt);p.boost=Math.max(0,p.boost-dt);p.hurtTimer=Math.max(0,p.hurtTimer-dt);if(p.hurtTimer<1.95)p.displayHP+=(p.hp-p.displayHP)*Math.min(1,dt*7);
  tickEquipment(g,dt,a=>platformSolid(g,a));if(input.drink){drink(g);if(p.hp<=0){respawn(g,'damage');return;}}if(input.weapon)useTool(g);
  g.pulse=Math.max(0,g.pulse-dt);g.cooldown=Math.max(0,g.cooldown-dt);const activated=input.pulse&&g.cooldown<=0;
  if(activated&&nearbyRepair(g)&&!nearbyRepair(g).optional){beginRepair(g,nearbyRepair(g));emit(g,'repairOpen');return;}
  if(activated){g.pulse=g.fever?.pulseDuration||RULES.pulse;g.cooldown=g.fever?.attackCooldown||RULES.cooldown;g.projectiles=[];emit(g,'pulse',{x:p.x+14,y:p.y+20});}
- if(g.printer)movePrinterFoes(g,dt);movePCB(g,dt);updateMachinery(g,dt);moveBenchMachines(g,dt,activated);tickHandRigs(g,input,dt,activated);p.oldBottom=p.y+p.h;
+ if(g.printer)movePrinterFoes(g,dt);movePCB(g,dt);updateMachinery(g,dt);boardMachinery(g,activated,dt,damage);moveBenchMachines(g,dt,activated);tickHandRigs(g,input,dt,activated);p.oldBottom=p.y+p.h;
  if(g.cart)tickRail(g,input,dt);else if(!tickWireRun(g,input,activated,dt)&&!tickCable(g,input,dt))walk(g,input,dt);constrainRoom(g);constrainTethers(g);
  for(const [i,e] of g.level.enemies.entries())if(e.alive&&toolHit(g,e,'enemy-'+i)){e.alive=false;emit(g,'stomp',{x:e.x,y:e.y});}
  tickEnemies(g,dt,damage);tickSkeleton(g,activated,dt,damage);

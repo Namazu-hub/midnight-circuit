@@ -23,7 +23,15 @@ export function tickEnemies(g,dt,hit){
    if(e.kind.startsWith('bio-')){stepBioEnemy(g,e,dt,hit);continue;}
    if(frozen)continue;
    e.clock+=dt;e.stateTime+=dt;const dx=p.x-e.x,dy=p.y-e.y;
-   if(e.kind==='spring'){
+   if(e.kind==='board-roller'){
+     const t=e.clock%3.2;e.state=t<.8?'windup':t<1.8?'drive':'patrol';
+     if(e.state==='windup')e.dir=dx>=0?1:-1;else patrol(e,dt,e.state==='drive'?285:52);
+   }else if(e.kind==='board-scanner'){
+     const t=e.clock%3.6;e.state=t<1.5?'patrol':t<2.5?'scan':'recover';
+     if(e.state==='patrol')patrol(e,dt,55);
+     if(e.state==='scan'&&(e.clock-dt)%3.6<1.5)e.dir=dx>=0?1:-1;
+     if(t>=2.5&&(e.clock-dt)%3.6<2.5)g.projectiles.push({kind:'bolt',room:e.room,x:e.x+19,y:e.y+7,w:9,h:6,vx:280*e.dir,vy:0,life:1.8});
+   }else if(e.kind==='spring'){
      const phase=e.clock%3.4;e.state=phase<1?'charge':phase<1.6?'extend':'recover';e.extension=e.state==='extend'?95:0;
      if(e.extension&&overlap(p,{x:e.x-e.extension,y:e.y+8,w:32+e.extension*2,h:14}))hit(g,e.x+16);
    }else if(e.kind==='coil'){

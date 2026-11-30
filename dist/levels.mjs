@@ -1,3 +1,4 @@
+import {buildBoardYard} from './board-yard.mjs?v=4.18.0';
 import {redesignBiomimetic} from './biomimetic.mjs?v=4.17.0';
 import {redesignBench} from './bench-level.mjs?v=4.17.0';
 import {redesignPCB} from './pcb-level.mjs?v=4.12.1';
@@ -132,6 +133,7 @@ rooms.forEach((L,i)=>studentQuotes[i].forEach((line,j)=>L.students[j%L.students.
 expandRooms(rooms);
 redesignBench(rooms[0]);
 redesignBiomimetic(rooms[1]);
+buildBoardYard(rooms[2]);
 redesignPrinter(rooms[3]);
 redesignPCB(rooms[5]);
 export const LEVELS=rooms;
