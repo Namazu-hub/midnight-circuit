@@ -30,12 +30,16 @@ export function traverseBoard(explore=false){
  go(8460,510);go(8260,510);use('dock');
  if(explore){go(9850,220);go(10080,83,true);use('service');go(11380,392,true);go(11680,280,true);go(10945,510);use('dock');}
  go(9200,510);use('drive');
- go(12870,510);until(()=>s.loadTravel===370,pulse);go(13520,510);until(()=>L.relays[0].on,pulse);
- if(explore){go(13680,376,true);go(13930,250,true);use('rack');go(14995,385,true);go(15195,265,true);go(15515,143,true);go(15640,510);use('scan');go(16350,510);use('dock');}
- else{go(12575,510);use('dock');}go(9700,510);use('scan');
- go(17740,504);until(()=>s.liftTravel===399,pulse);go(17320,105);until(()=>s.scanReference,pulse);go(16600,105);until(()=>L.relays[1].on,pulse);
- go(16350,510);use('dock');go(10200,510);use('sprint');
- go(19360,480,true);if(explore){go(19490,355,true);go(19760,235,true);}go(20000,455,true);go(20700,495,true);use('audit');
- go(21735,510);until(()=>s.cores===0,()=>({jump:p.onGround&&!testRig(g).open,...(testRig(g).open?pulse():{}),...steer(21730)}),45);
+ until(()=>s.weight,()=>({...steer(12590),...pulse()}));go(12870,510);until(()=>s.loadTravel===370,()=>({pulse:!s.obstacle&&g.cooldown===0}));go(13413,510);until(()=>L.relays[0].on,()=>({...steer(13413),jump:p.onGround&&s.golemTime%4.8<3,pulse:g.cooldown===0&&s.golemTime%4.8>=3}),60);
+ if(explore){go(13680,376,true);go(13930,250,true);use('rack');go(14995,385,true);go(15195,265,true);go(15515,143,true);go(14780,510,true);use('drive');}
+ go(12575,510);use('dock');go(9700,510);use('tunnel');
+ go(23206,510);until(()=>p.x>23640,()=>({right:true,drink:!p.boost&&g.equipment.drinks>0}));
+ until(()=>p.x>24360,()=>{const a=L.platforms[p.standing];return {right:true,jump:p.onGround&&a&&a.x+a.w-p.x<66||!p.onGround&&p.jumps===1&&p.vy>-70};});
+ go(24760,340,true);go(24380,215,true);until(()=>s.marker,pulse);go(24970,480);go(24930,480);use('scan');
+ go(16773,438,true);go(17740,504,true);until(()=>s.liftTravel===399,pulse);until(()=>!L.enemies.some(e=>e.kind==='board-drone'&&e.alive),()=>({...steer(L.enemies.find(e=>e.kind==='board-drone').x+18),jump:p.onGround}));go(17320,105);until(()=>s.scanReference,pulse);go(16600,105);until(()=>L.relays[1].on,pulse);
+ go(16740,105);use('rack');go(15215,383,true);go(14780,510,true);use('drive');go(12575,510);use('dock');go(10200,510);use('sprint');
+ go(19360,480,true);if(explore){go(19490,355,true);go(19760,235,true);}go(20000,455,true);
+ until(()=>p.x>20420,()=>{const a=L.platforms[p.standing];return {right:true,jump:p.onGround&&a&&a.x+a.w-p.x<46||!p.onGround&&p.jumps===1&&p.vy>0};});go(20530,495,true);until(()=>p.vy<-800,()=>({...steer(20635),jump:p.onGround}));go(20730,215,true);use('audit');
+ go(21735,510);until(()=>s.cores===0,()=>({jump:p.onGround&&!testRig(g).open,...(testRig(g).open?pulse():{}),...steer(21730)}),85);
  until(()=>g.finished,()=>({right:true}));return {g,maxY,wp};
 }

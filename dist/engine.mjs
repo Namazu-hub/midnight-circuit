@@ -1,5 +1,6 @@
-import {boardMachinery} from './board-yard.mjs?v=4.18.0';
-import {courseDrift} from './boost-course.mjs?v=4.17.0';
+import {boardContact} from './board-foes.mjs?v=4.19.0';
+import {boardMachinery} from './board-yard.mjs?v=4.19.0';
+import {courseDrift} from './boost-course.mjs?v=4.19.0';
 import {tickWireRun} from './bio-wire.mjs?v=4.15.1';
 import {tickSkeleton} from './wire-skeleton.mjs?v=4.15.1';
 import {tickHandRigs,resetHandRide,pendingHandTask} from './hand-machines.mjs?v=4.15.1';
@@ -23,9 +24,9 @@ import {setupRepairStations} from './repair-stations.mjs?v=4.13.0';
 import {beginRepair,nearbyRepair} from './repairs.mjs?v=4.13.0';
 import {setupResearch,tickResearch} from './research.mjs?v=4.13.0';
 import {tickLab} from './laboratory.mjs?v=4.13.0';
-import {LEVELS} from './levels.mjs?v=4.18.0';
+import {LEVELS} from './levels.mjs?v=4.19.0';
 import {clamp,overlap,approach} from './world.mjs?v=4.11.0';
-import {tickEnemies} from './enemies.mjs?v=4.18.0';
+import {tickEnemies} from './enemies.mjs?v=4.19.0';
 import {tickRail,resetRail,railAt} from './rail.mjs?v=4.18.0';
 export {LEVELS,clamp,overlap,railAt};
 export const VIEW={w:1200,h:600};
@@ -67,6 +68,8 @@ export function laserPhase(g,l){return (g.time+(l.phase||0))%3.8;}
 export function laserActive(g,l){const phase=laserPhase(g,l);return !g.level.relays.some(r=>r.mode==='timing'&&r.on)&&g.pulse<=0&&phase>=.65&&phase<2.2;}
 export function printedPhase(a){return (a.clock+(a.phase||0))%(a.period||4.8);}
 export function platformSolid(g,a){
+ if(a.blastWall)return !g.level.boardYard.broken;
+ if(a.coverSwitch)return g.level.boardYard.obstacle;
  if(a.bulkhead)return g.level.boardYard.loadTravel<370;
  const bench=benchMachineSolid(g,a);if(bench!==null)return bench;
  if(g.pcb){const solid=pcbSolid(g,a);if(solid!==null)return solid;}
@@ -165,6 +168,7 @@ function simulateGame(g,input={},dt=1/120){
  tickPrinter(g,input,activated,dt,damage);tickPCB(g,input,activated,dt,damage);
  if(g.cart)for(const e of g.level.enemies)if(e.alive&&overlap({x:g.cart.x-g.cart.w/2,y:g.cart.y-32,w:g.cart.w,h:60},e)){e.alive=false;emit(g,'stomp',{x:e.x,y:e.y});}
  for(const e of g.level.enemies){if(!e.alive||!overlap(p,e))continue;if(g.fever){e.alive=false;emit(g,'feverKill',{x:e.x+16,y:e.y+14});continue;}
+  if(!g.cart&&e.kind.startsWith('board-')&&boardContact(g,e))continue;
   if(p.vy>50&&p.oldBottom<=e.y+14&&(e.state!=='discharge'||g.pulse>0)){e.alive=false;if(g.cart){g.cart.vy=-360;g.cart.onRail=false;}else{p.vy=-440;p.jumps=1;}emit(g,'stomp',{x:e.x+16,y:e.y+14});}
   else if(g.pulse<=0)damage(g,e.x+16);
  }

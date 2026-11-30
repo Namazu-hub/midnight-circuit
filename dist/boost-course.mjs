@@ -32,7 +32,7 @@ export function drawBoostCourse(c,g,width,height,reduced){
  c.fillStyle='#1d3340';c.fillRect(can-22,y-56,44,56);
  c.fillStyle='#bbf885';c.fillRect(can-8,y-48,16,27);
  c.font='bold 14px monospace';c.fillStyle='#17333a';c.fillText('M',can,y-28);
- c.fillStyle=col;c.fillText(bench?'送風試験':'腱巻取り試験',a.end,y-85);
+ c.fillStyle=col;c.fillText(bench?'送風試験':a.room==='tunnel'?'逆走搬送路':'腱巻取り試験',a.end,y-85);
  c.fillStyle='#d8f3be';c.fillText(a.fee?'補給 ¥'+a.fee:'試験缶',can,y-65);
  c.fillText(g.touchInput?'DRINK →':'B →',a.start+32,y-42);
  c.restore();

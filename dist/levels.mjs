@@ -1,4 +1,4 @@
-import {buildBoardYard} from './board-yard.mjs?v=4.18.0';
+import {buildBoardYard} from './board-yard.mjs?v=4.19.0';
 import {redesignBiomimetic} from './biomimetic.mjs?v=4.17.0';
 import {redesignBench} from './bench-level.mjs?v=4.17.0';
 import {redesignPCB} from './pcb-level.mjs?v=4.12.1';

@@ -1,6 +1,14 @@
+import {tickBoardFoe} from './board-foes.mjs?v=4.19.0';
 import {stepBioEnemy} from './bio-enemies.mjs?v=4.15.1';
 import {clamp,overlap} from './world.mjs?v=4.11.0';
 export const ENEMY_GUIDE=[
+ ['board-wheel','インホイールモーター','踏み止めてからパルスで逆転。重量板へ転がせる。'],
+ ['board-lidar','LiDARスキャナー','回転する走査線に入ると警報。箱の陰でやり過ごせる。'],
+ ['board-hopper','サスペンションホッパー','バネの上を踏めば高く跳べる。'],
+ ['board-bomber','バッテリーボマー','接近して過負荷を誘い、衝撃波が届く前に離れる。'],
+ ['board-mini','ミニ動く板','背中に乗れる巡回機。障害物を検知すると向きを変える。'],
+ ['board-depth','深度カメラくん','距離を測って突進。段差や箱で軸をずらそう。'],
+ ['board-drone','測位ドローン','測位を妨害する。踏むと信号が復帰する。'],
  ['spring','横伸びバネ','縮んで予告した後、左右に伸びる。上から踏むかパルス。'],
  ['coil','電磁コイル','充電中は引き寄せ、放電中は押し戻す。パルスで停止。'],
  ['silicone-a','シリコーンA / B','二液が触れると粘着壁に硬化。混ざる前に踏むか、Xで壁を除去。'],
@@ -21,17 +29,10 @@ export function tickEnemies(g,dt,hit){
    if(!e.alive)continue;e.active=Math.abs(e.x-p.x)<720&&Math.abs(e.y-p.y)<470;
    if(!e.active||e.room&&g.rooms?.active!==e.room)continue;
    if(e.kind.startsWith('bio-')){stepBioEnemy(g,e,dt,hit);continue;}
+   if(e.kind.startsWith('board-')){tickBoardFoe(g,e,dt,hit);continue;}
    if(frozen)continue;
    e.clock+=dt;e.stateTime+=dt;const dx=p.x-e.x,dy=p.y-e.y;
-   if(e.kind==='board-roller'){
-     const t=e.clock%3.2;e.state=t<.8?'windup':t<1.8?'drive':'patrol';
-     if(e.state==='windup')e.dir=dx>=0?1:-1;else patrol(e,dt,e.state==='drive'?285:52);
-   }else if(e.kind==='board-scanner'){
-     const t=e.clock%3.6;e.state=t<1.5?'patrol':t<2.5?'scan':'recover';
-     if(e.state==='patrol')patrol(e,dt,55);
-     if(e.state==='scan'&&(e.clock-dt)%3.6<1.5)e.dir=dx>=0?1:-1;
-     if(t>=2.5&&(e.clock-dt)%3.6<2.5)g.projectiles.push({kind:'bolt',room:e.room,x:e.x+19,y:e.y+7,w:9,h:6,vx:280*e.dir,vy:0,life:1.8});
-   }else if(e.kind==='spring'){
+   if(e.kind==='spring'){
      const phase=e.clock%3.4;e.state=phase<1?'charge':phase<1.6?'extend':'recover';e.extension=e.state==='extend'?95:0;
      if(e.extension&&overlap(p,{x:e.x-e.extension,y:e.y+8,w:32+e.extension*2,h:14}))hit(g,e.x+16);
    }else if(e.kind==='coil'){
