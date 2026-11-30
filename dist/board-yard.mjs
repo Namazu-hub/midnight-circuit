@@ -1,3 +1,4 @@
+import {payFacility} from './facility-fees.mjs?v=4.12.1';
 import {grant} from './research.mjs?v=4.13.0';
 // Room extents are separated in world space. Only paired doors connect them.
 export function buildBoardYard(L){
@@ -12,7 +13,9 @@ export function buildBoardYard(L){
   mechanic:'三段レール・自律搬送・測位',tagline:'相棒の板で、深夜の試験棟を走れ。',
   tip:'Q/Eでレーン変更、ジャンプで切れ目を越える。終端の扉はACTION。',width:25100,minY:-420,
   rooms:rooms.map(([id,left,right,name,color])=>({id,left,right,name,color,minY:id==='shaft'?-420:-110})),doors:[],
-  boardYard:{scanReference:false,railEnd:6800,loadTravel:0,loadReleased:false,liftTravel:0,liftStarted:false,testTime:0,cores:5,golem:3,golemTime:0,weight:false,obstacle:false,broken:false,bonus:0},
+  boardYard:{fees:{
+   dispatch:{purpose:'搬送試験',fee:60},marker:{purpose:'測位切替',fee:35},lift:{purpose:'昇降板起動',fee:45}
+  },scanReference:false,railEnd:6800,loadTravel:0,loadReleased:false,liftTravel:0,liftStarted:false,testTime:0,cores:5,golem:3,golemTime:0,weight:false,obstacle:false,broken:false,bonus:0},
   relays:[],gears:[],platforms:[],signs:L.signs.filter(s=>s.x>1000),checkpoints:L.checkpoints.filter(c=>c.x<6500),
   rails:L.rails.filter(r=>r.x1<6900),enemies:L.enemies.filter(e=>e.x<6730),chips:L.chips.filter(c=>c.x<6650),
   drinks:L.drinks.filter(d=>d.x<6650),route:L.route.filter(p=>p.x<6650)});
@@ -80,9 +83,9 @@ export function boardMachinery(g,activated,dt,hit){
  if(activated)s.pulseTime=g.time;
  for(const a of g.level.spikes)if(p.x+p.w>a.x&&p.x<a.x+a.w&&p.y+p.h>a.y&&p.y<a.y+a.h)hit(g,p.x);
  const relay=id=>g.level.relays.find(r=>r.id===id);
- if(room==='tunnel'&&activated&&near(24380,186,115)){s.marker=true;s.transit=true;}
+ if(room==='tunnel'&&activated&&near(24380,186,115)&&payFacility(g,s.fees.marker)){s.marker=true;s.transit=true;}
  if(room==='drive'){
-  const r=relay('motor'),dispatch=r.x-650;if(activated&&near(dispatch,r.y,125)){s.obstacle=!s.obstacle;}
+  const r=relay('motor'),dispatch=r.x-650;if(activated&&near(dispatch,r.y,125)&&s.weight){if(!payFacility(g,s.fees.dispatch))return;s.obstacle=!s.obstacle;}
   if(s.parked&&s.weight){s.loadReleased=true;}
   if(s.loadTravel===370)s.obstacle=false;
   if(s.weight&&!s.bonusPaid){
@@ -101,7 +104,7 @@ export function boardMachinery(g,activated,dt,hit){
  }
  if(room==='scan'){
   const a=g.level.platforms.find(p=>p.boardLift);
-  if(activated&&p.standing===a.id)s.liftStarted=true;
+  if(activated&&p.standing===a.id){if(payFacility(g,s.fees.lift))s.liftStarted=true;}
   else if(activated&&near(a.x+a.w/2,a.baseY-24,120))s.liftStarted=false;
   s.liftTravel=Math.max(0,Math.min(399,s.liftTravel+(s.liftStarted?160:-220)*dt));
   const y=a.baseY-s.liftTravel;a.dy=y-a.y;a.y=y;

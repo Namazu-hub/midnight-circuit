@@ -54,7 +54,10 @@ test('battery warning precedes the wall-breaking shockwave and timed salvage pay
  for(let n=0;n<122;n++)tickBoardFoe(g,b,1/120,()=>{});
  assert.equal(platformSolid(g,wall),false);
  g.rooms.active='drive';s.weight=true;Object.assign(g.player,{x:12856,y:445});
- boardMachinery(g,true,.01,()=>{});assert.ok(s.bonus>0);
+ g.research.funds=s.fees.dispatch.fee-1;
+ boardMachinery(g,true,.01,()=>{});assert.equal(s.bonus,0);assert.equal(s.obstacle,false);assert.equal(g.research.funds,59);
+ g.research.funds++;boardMachinery(g,true,.01,()=>{});assert.ok(s.bonus>0);assert.equal(g.research.funds,0);
+ boardMachinery(g,true,.01,()=>{});assert.ok(s.fees.dispatch.feePaid);
  Object.assign(g.player,{x:13121,y:358});boardMachinery(g,false,.01,()=>{});boardMachinery(g,false,.01,()=>{});
  assert.equal(g.research.funds,75);
 });
