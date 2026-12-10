@@ -1,5 +1,20 @@
+const stageTracks = new Map([
+  [0, 'after-hours-hop'],
+  [1, 'tendon-waltz'],
+  [5, 'seven-trace-clock'],
+]);
+
+export function stageTrack(game) {
+  if (game.fever || (game.pcb?.boss.active && !game.pcb.boss.done)) return null;
+  if (game.level.boardYard) {
+    return game.rooms.active === 'audit' && game.level.boardYard.cores > 0
+      ? 'navigation-error' : 'midnight-encoder';
+  }
+  return stageTracks.get(game.index) ?? null;
+}
+
 // BufferSource loops on the audio clock, independently of rendering frame rate.
-export class BoardMusic{
+export class StageMusic{
  constructor(){
   this.buffers=new Map();this.retryAt=new Map();this.track=null;this.offset=0;this.voice=null;
  }
@@ -26,7 +41,8 @@ export class BoardMusic{
  reset(){this.pause();this.track=null;this.offset=0;}
  play(ctx,output,name){
   if(name!==this.track){this.reset();this.track=name;}
-  if(this.voice||this.request||ctx.state!=='running'||ctx.currentTime<(this.retryAt.get(name)||0))return;
+  if(ctx.currentTime<(this.retryAt.get(name)||0))return false;
+  if(this.voice||this.request||ctx.state!=='running')return true;
   const request={};this.request=request;
   this.load(ctx,name).then(buffer=>{
    if(request!==this.request)return;
@@ -37,5 +53,6 @@ export class BoardMusic{
    source.onended=()=>{source.disconnect();gain.disconnect();};
    this.voice={source,gain,start:now};source.start(now,this.offset);
   });
+  return true;
  }
 }
