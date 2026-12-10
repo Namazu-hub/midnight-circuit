@@ -6,6 +6,10 @@ const stageTracks = new Map([
 
 export function stageTrack(game) {
   if (game.fever || (game.pcb?.boss.active && !game.pcb.boss.done)) return null;
+  if (game.printer) {
+    const boss = game.printer.boss;
+    return boss.active && boss.awake && !boss.done ? 'dragon-overprint' : 'filament-lullaby';
+  }
   if (game.level.boardYard) {
     return game.rooms.active === 'audit' && game.level.boardYard.cores > 0
       ? 'navigation-error' : 'midnight-encoder';

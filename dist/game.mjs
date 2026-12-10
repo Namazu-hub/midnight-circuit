@@ -1,4 +1,4 @@
-import {StageMusic,stageTrack} from './board-music.mjs?v=4.22.0';
+import {StageMusic,stageTrack} from './board-music.mjs?v=4.23.0';
 import {feeLabel} from './facility-fees.mjs?v=4.12.1';
 import {handControl,handLabel,pendingHandTask,bioHint} from './hand-machines.mjs?v=4.15.1';
 import {RECOVERY_COST,FALL_RECOVERY_COST} from './recovery.mjs?v=4.15.1';
