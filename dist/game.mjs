@@ -1,3 +1,4 @@
+import {BoardMusic} from './board-music.mjs?v=4.21.0';
 import {feeLabel} from './facility-fees.mjs?v=4.12.1';
 import {handControl,handLabel,pendingHandTask,bioHint} from './hand-machines.mjs?v=4.15.1';
 import {RECOVERY_COST,FALL_RECOVERY_COST} from './recovery.mjs?v=4.15.1';
@@ -36,7 +37,7 @@ const movementCodes=['ArrowLeft','ArrowRight','KeyA','KeyD',...jumpCodes,'KeyX',
 function clearInput(){touchController?.clear();pressed.clear();touch.clear();weaponEdge=false;drinkEdge=false;interactEdge=false;jumpEdge=false;pulseEdge=false;jumpRelease=false;document.querySelectorAll('[data-control]').forEach(b=>b.classList.remove('pressed'));}
 function input(){return {left:pressed.has('ArrowLeft')||pressed.has('KeyA')||touch.has('left'),right:pressed.has('ArrowRight')||pressed.has('KeyD')||touch.has('right'),laneUp:pressed.has('KeyQ')||touch.has('laneUp'),laneDown:pressed.has('KeyE')||touch.has('laneDown'),interact:interactEdge,weapon:weaponEdge,drink:drinkEdge,jump:jumpEdge,jumpRelease,pulse:pulseEdge};}
 class Synth{
-  constructor(){this.context=null;this.master=null;this.enabled=progress.sound;this.nextBeat=0;this.step=0;}
+  constructor(){this.boardMusic=new BoardMusic();this.context=null;this.master=null;this.enabled=progress.sound;this.nextBeat=0;this.step=0;}
   init(){try{if(!this.context){this.context=new (window.AudioContext||window.webkitAudioContext)();this.master=this.context.createGain();this.master.gain.value=.14;this.master.connect(this.context.destination);}if(this.context.state==='suspended')this.context.resume();}catch{this.enabled=false;progress.sound=false;syncSound();}}
   tone(f,d=.12,type='triangle',v=.3,delay=0,end=null){if(!this.enabled||!this.context)return;const at=this.context.currentTime+delay,osc=this.context.createOscillator(),gain=this.context.createGain();osc.type=type;osc.frequency.setValueAtTime(f,at);if(end)osc.frequency.exponentialRampToValueAtTime(end,at+d);gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(v,at+.009);gain.gain.exponentialRampToValueAtTime(.0001,at+d);osc.connect(gain);gain.connect(this.master);osc.start(at);osc.stop(at+d+.02);}
   sound(name){const tone=(...args)=>this.tone(...args);
@@ -66,6 +67,10 @@ class Synth{
   }
   music(){
     if(!this.enabled||!this.context||mode!=='playing'||game?.pcb?.boss.active&&game.pcb.boss.age<1.2)return;
+    if(game.level.boardYard&&!game.fever){
+      const boss=game.rooms.active==='audit'&&game.level.boardYard.cores>0;
+      this.boardMusic.play(this.context,this.master,boss?'navigation-error':'midnight-encoder');return;
+    }
     const tracks=[
       {root:130.81,tempo:.25,type:'triangle',notes:[0,4,7,12,7,4,9,7,4,7,11,14,12,7,4,2],bass:[0,0,5,7]},
       {root:146.83,tempo:.31,type:'sine',notes:[12,16,19,16,14,9,14,16,12,7,9,12,14,16,19,21],bass:[0,5,9,7]},
@@ -86,7 +91,7 @@ class Synth{
   }
 }
 const audio=new Synth();
-function syncSound(){$('sound-label').textContent=progress.sound?'ON':'OFF';$('sound-btn').setAttribute('aria-label',progress.sound?'音をオフにする':'音をオンにする');$('sound-btn').setAttribute('aria-pressed',String(progress.sound));$('footer-sound').textContent=progress.sound?'♪ 音をオフ':'♪ 音をオン';audio.enabled=progress.sound;}
+function syncSound(){$('sound-label').textContent=progress.sound?'ON':'OFF';$('sound-btn').setAttribute('aria-label',progress.sound?'音をオフにする':'音をオンにする');$('sound-btn').setAttribute('aria-pressed',String(progress.sound));$('footer-sound').textContent=progress.sound?'♪ 音をオフ':'♪ 音をオン';audio.enabled=progress.sound;if(!progress.sound)audio.boardMusic.pause();}
 function toggleSound(){progress.sound=!progress.sound;if(progress.sound)audio.init();syncSound();save();if(progress.sound)audio.sound('chip');}
 $('sound-btn').addEventListener('click',toggleSound);$('footer-sound').addEventListener('click',toggleSound);
 let arenaView=false,printerView=false;
@@ -128,6 +133,7 @@ function renderMap(){
 function showMap(){clearInput();mode='map';bonus=null;syncUI();renderMap();$('game-shell').scrollIntoView({block:'center',behavior:progress.reduced?'auto':'smooth'});}
 $('map-play').onclick=()=>startLevel(selectedStage);$('map-home').onclick=goHome;
 function syncUI(){
+  if(mode!=='playing')audio.boardMusic.pause();
   repairUI.overlay.hidden=mode!=='repair';$('repair-open').hidden=mode!=='playing'||!(boardDoor(game)||handControl(game)||pcbControl(game)||printerControl(game)||nearbyAction(game)||nearbyRepair(game,true));$('shop-overlay').hidden=mode!=='shop';$('shop-open').hidden=mode!=='playing'||!game||!nearVendor(game);$('world-map').hidden=mode!=='map';$('home').hidden=mode!=='home';$('lever-btn').hidden=true;$('pause-overlay').hidden=mode!=='paused';$('result-overlay').hidden=mode!=='result';$('help-overlay').hidden=mode!=='help';$('gameover-overlay').hidden=mode!=='gameover';
   const inGame=!['feverIntro','feverOutro'].includes(mode)&&!!game&&mode!=='home'&&mode!=='map'&&!(mode==='help'&&['home','map'].includes(previousMode))&&!(mode==='bonus'&&bonus?.demo);
   $('hud').hidden=!inGame||mode==='bonus';$('pulse-hud').hidden=!inGame||mode==='bonus';$('progress-track').hidden=!inGame||mode==='bonus';$('printer-hint-btn').hidden=mode!=='playing'||!game?.printer;$('pause-btn').hidden=!['playing','feverIntro','feverOutro'].includes(mode);$('bonus-skip').hidden=mode!=='bonus';
@@ -144,7 +150,7 @@ function syncUI(){
 }
 function startLevel(i){
   if(progress.runOver){mode='gameover';syncUI();return;}if(progress.pending){resumePendingFever();return;}selectedStage=i;clearInput();game=createGame(i);game.research.funds=progress.funds;particles=[];mode='playing';bonus=null;accumulator=0;
-  if(progress.sound)audio.init();audio.nextBeat=0;audio.step=0;
+  if(progress.sound)audio.init();audio.boardMusic.reset();audio.nextBeat=0;audio.step=0;
   $('hud-number').textContent='0'+(i+1);$('hud-en').textContent=game.level.en;$('hud-name').textContent=game.level.name;$('bottom-message').textContent=game.level.tagline;
   $('relay-count').hidden=game.level.relays.length===0;syncUI();renderCards();updateHUD();canvas.focus({preventScroll:true});toast(game.level.tip,6);
 }
@@ -160,7 +166,7 @@ $('lever-btn').onclick=pullLever;
 function endBonus(){if(!bonus)return;const demo=bonus.demo;bonus=null;if(demo){goHome();return;}showResult();}
 function feverHUD(){ $('hud-number').textContent='777';$('hud-en').textContent='FEVER OVERDRIVE';$('hud-name').textContent='虹色オーバードライブ';$('relay-count').hidden=true;$('bottom-message').textContent='無敵 · ← → 移動 · SPACE ジャンプ · X 連射パルス'; }
 function beginFever(demo=false,resumeSnapshot=null){
- feverDemo=demo;game=createFever(resumeSnapshot);feverAge=0;lastFeverSave=game.elapsed;mode=resumeSnapshot?'playing':'feverIntro';particles=[];clearInput();audio.nextBeat=0;audio.step=0;if(progress.sound)audio.init();feverHUD();syncUI();updateHUD();canvas.focus({preventScroll:true});if(!resumeSnapshot)audio.sound('feverStart');
+ feverDemo=demo;game=createFever(resumeSnapshot);feverAge=0;lastFeverSave=game.elapsed;mode=resumeSnapshot?'playing':'feverIntro';particles=[];clearInput();audio.boardMusic.reset();audio.nextBeat=0;audio.step=0;if(progress.sound)audio.init();feverHUD();syncUI();updateHUD();canvas.focus({preventScroll:true});if(!resumeSnapshot)audio.sound('feverStart');
 }
 function resumePendingFever(){const p=progress.pending;if(!p)return;savedNormal=createGame(p.index);Object.assign(savedNormal,p.result,{finished:true});beginFever(false,p.phase==='playing'?p.snapshot:null);}
 function completeFever(){const f=game.fever;if(!feverDemo){progress.pending=null;save();game=savedNormal;savedNormal=null;$('hud-number').textContent='0'+(game.index+1);$('hud-en').textContent=game.level.en;$('hud-name').textContent=game.level.name;$('relay-count').hidden=game.level.relays.length===0;$('bottom-message').textContent=game.level.tagline;updateHUD();showResult();$('result-description').textContent+=` フィーバー：${f.kills}撃破・最大${f.best}コンボ！`;}else{game=null;goHome();}}
@@ -202,7 +208,7 @@ function processEvents(){
     if(e.type==='repairComplete'){repairNotice=e.text;burst(e.x,e.y,'#ffd87a',35);audio.sound('relay');toast(e.text,6);}
     if(e.type==='researchRepair'&&!game.printer){repairNotice??=e.text;burst(e.x,e.y,'#80ffd0',30);toast(e.text,5);}
     if(e.type==='funds'){const amount=e.text.match(/\+¥(\d+)/)?.[1];if(amount)particles.push({x:e.x,y:e.y-25,vx:0,vy:-35,text:'¥+'+amount,color:'#ffe2a0',life:.8,max:.8});}
-    if(e.type==='coreBeacon')audio.tone(660,.16,'triangle',.2);if(e.type==='jobRunaway'){audio.sound('reach');burst(e.x,e.y,'#ffd393',18);}if(e.type==='dragonDefeat'){audio.nextBeat=0;audio.step=0;audio.sound('jackpot');burst(e.x,e.y,'#ffedb6',60);}if(e.type==='printerDawn'){audio.nextBeat=0;audio.sound('checkpoint');}if(e.type==='hurt')burst(e.x,e.y,'#ff787d',8);
+    if(e.type==='coreBeacon')audio.tone(660,.16,'triangle',.2);if(e.type==='jobRunaway'){audio.sound('reach');burst(e.x,e.y,'#ffd393',18);}if(e.type==='dragonDefeat'){audio.boardMusic.reset();audio.nextBeat=0;audio.step=0;audio.sound('jackpot');burst(e.x,e.y,'#ffedb6',60);}if(e.type==='printerDawn'){audio.nextBeat=0;audio.sound('checkpoint');}if(e.type==='hurt')burst(e.x,e.y,'#ff787d',8);
     if(e.type==='feverKill')burst(e.x,e.y,'#ffe195',progress.reduced?5:22);
     if(e.type==='portal'){burst(e.x,e.y,'#dbb2ff',25);toast('光路がつながった！ 次のレンズへ。',3);}
     if(e.type==='defenseWake'){audio.sound('reach');burst(e.x,e.y,'#e6b8ef',18);}
